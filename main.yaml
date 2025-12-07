@@ -1,0 +1,45 @@
+---
+- name: Install and configure cups server
+  hosts: cups
+  become: true
+
+  pre_tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+  tasks:
+    - name: Ensure all packages are installed
+      ansible.builtin.apt:
+        name:
+          - usbutils
+          - cups
+          - printer-driver-all
+
+    - name: Ensure cups is running
+      ansible.builtin.service:
+        name: cups
+        state: started
+        enabled: true
+
+    - name: Ensure ansible user belong to lpadmin group
+      ansible.builtin.user:
+        name: "{{ ansible_user }}"
+        groups: lpadmin
+        append: true
+
+    - name: Move cupsd.conf template
+      ansible.builtin.template:
+        src: templates/cupsd.conf.j2
+        dest: /etc/cups/cupsd.conf
+        mode: '0644'
+        owner: root
+        group: root
+      notify: Restart CUPS
+
+  handlers:
+    - name: Restart CUPS
+      ansible.builtin.service:
+        name: cups
+        state: restarted
